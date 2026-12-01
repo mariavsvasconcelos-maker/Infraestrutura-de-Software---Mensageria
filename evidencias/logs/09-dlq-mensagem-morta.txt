@@ -1,0 +1,14 @@
+# depois de 3 falhas a mensagem invalida saiu da fila principal...
+$ aws sqs get-queue-attributes --queue-url http://localhost:9324/000000000000/guias-com-dlq --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible --endpoint-url http://localhost:9324
+{
+    "Attributes": {
+        "ApproximateNumberOfMessages": "0",
+        "ApproximateNumberOfMessagesNotVisible": "0"
+    }
+}
+
+# ...e foi parar na DLQ
+$ aws sqs receive-message --queue-url http://localhost:9324/000000000000/guias-dlq --query "Messages[].Body" --endpoint-url http://localhost:9324
+[
+    "{\"hospital\": \"H-Recife\"}"
+]

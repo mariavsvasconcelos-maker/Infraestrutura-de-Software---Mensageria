@@ -1,0 +1,23 @@
+$ python produtor.py
+enviada: {'requisicaoId': 'R-001', 'hospital': 'H-Recife'}
+enviada: {'requisicaoId': 'R-002', 'hospital': 'H-Recife'}
+enviada: {'requisicaoId': 'R-003', 'hospital': 'H-Recife'}
+enviada: {'requisicaoId': 'R-004', 'hospital': 'H-Recife'}
+enviada: {'requisicaoId': 'R-005', 'hospital': 'H-Recife'}
+enviada: {'requisicaoId': 'R-006', 'hospital': 'H-Recife'}
+enviada: {'requisicaoId': 'R-007', 'hospital': 'H-Recife'}
+enviada: {'requisicaoId': 'R-008', 'hospital': 'H-Recife'}
+enviada: {'requisicaoId': 'R-009', 'hospital': 'H-Recife'}
+enviada: {'requisicaoId': 'R-010', 'hospital': 'H-Recife'}
+enviada: {'requisicaoId': 'R-011', 'hospital': 'H-Recife'}
+enviada: {'requisicaoId': 'R-012', 'hospital': 'H-Recife'}
+enviada: {'requisicaoId': 'R-013', 'hospital': 'H-Recife'}
+enviada: {'requisicaoId': 'R-014', 'hospital': 'H-Recife'}
+enviada: {'requisicaoId': 'R-015', 'hospital': 'H-Recife'}
+enviada: {'requisicaoId': 'R-016', 'hospital': 'H-Recife'}
+enviada: {'requisicaoId': 'R-017', 'hospital': 'H-Recife'}
+enviada: {'requisicaoId': 'R-018', 'hospital': 'H-Recife'}
+enviada: {'requisicaoId': 'R-019', 'hospital': 'H-Recife'}
+enviada: {'requisicaoId': 'R-020', 'hospital': 'H-Recife'}
+enviada: {'hospital': 'H-Recife'} <- invalida
+21 mensagens enviadas para a fila 'guias'

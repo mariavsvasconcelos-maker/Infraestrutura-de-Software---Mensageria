@@ -1,0 +1,15 @@
+$ python consumidor.py
+15:49:10 22988 consumidor ouvindo a fila 'guias'
+15:49:15 22988 guia G-R-002 H-Recife
+15:49:15 22988 guia G-R-004 H-Recife
+15:49:15 22988 guia G-R-006 H-Recife
+15:49:15 22988 guia G-R-008 H-Recife
+15:49:15 22988 guia G-R-010 H-Recife
+15:49:15 22988 guia G-R-012 H-Recife
+15:49:15 22988 guia G-R-014 H-Recife
+15:49:16 22988 guia G-R-016 H-Recife
+15:49:16 22988 guia G-R-018 H-Recife
+15:49:16 22988 guia G-R-020 H-Recife
+15:49:31 22988 falhou; volta para a fila: mensagem sem requisicaoId {'ApproximateReceiveCount': '2'}
+15:49:46 22988 falhou; volta para a fila: mensagem sem requisicaoId {'ApproximateReceiveCount': '3'}
+15:50:01 22988 falhou; volta para a fila: mensagem sem requisicaoId {'ApproximateReceiveCount': '4'}

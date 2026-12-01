@@ -1,0 +1,18 @@
+# depois de parar o consumidor: so a mensagem invalida continua na fila
+$ aws sqs get-queue-attributes --queue-url http://localhost:9324/000000000000/guias --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible --endpoint-url http://localhost:9324
+{
+    "Attributes": {
+        "ApproximateNumberOfMessages": "0",
+        "ApproximateNumberOfMessagesNotVisible": "1"
+    }
+}
+
+# limpando a fila antes do Passo 5.2
+$ aws sqs purge-queue --queue-url http://localhost:9324/000000000000/guias --endpoint-url http://localhost:9324
+(fila esvaziada)
+$ aws sqs get-queue-attributes --queue-url http://localhost:9324/000000000000/guias --attribute-names ApproximateNumberOfMessages --endpoint-url http://localhost:9324
+{
+    "Attributes": {
+        "ApproximateNumberOfMessages": "0"
+    }
+}

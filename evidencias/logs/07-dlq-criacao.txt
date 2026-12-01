@@ -1,0 +1,24 @@
+# 1) cria a fila de mensagens mortas (DLQ)
+$ aws sqs create-queue --queue-name guias-dlq --endpoint-url http://localhost:9324
+{
+    "QueueUrl": "http://localhost:9324/000000000000/guias-dlq"
+}
+
+# 2) cria a fila principal apontando para a DLQ (maxReceiveCount = 3)
+$ cat dlq/atributos-guias-com-dlq.json
+{
+  "VisibilityTimeout": "15",
+  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:elasticmq:000000000000:guias-dlq\",\"maxReceiveCount\":\"3\"}"
+}
+$ aws sqs create-queue --queue-name guias-com-dlq --attributes file://dlq/atributos-guias-com-dlq.json --endpoint-url http://localhost:9324
+{
+    "QueueUrl": "http://localhost:9324/000000000000/guias-com-dlq"
+}
+
+$ aws sqs get-queue-attributes --queue-url http://localhost:9324/000000000000/guias-com-dlq --attribute-names VisibilityTimeout RedrivePolicy --endpoint-url http://localhost:9324
+{
+    "Attributes": {
+        "VisibilityTimeout": "15",
+        "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:elasticmq:000000000000:guias-dlq\",\"maxReceiveCount\":3}"
+    }
+}
