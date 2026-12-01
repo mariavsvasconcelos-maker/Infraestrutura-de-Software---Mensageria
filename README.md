@@ -13,20 +13,6 @@ Uma fila compatível com o Amazon SQS, um produtor e dois consumidores gerando a
 
 ---
 
-## Sumário
-
-1. [A ideia em 1 minuto](#1-a-ideia-em-1-minuto)
-2. [Estrutura do repositório](#2-estrutura-do-repositório)
-3. [Pré-requisitos](#3-pré-requisitos)
-4. [Como rodar (passo a passo)](#4-como-rodar-passo-a-passo)
-5. [Resultados e evidências](#5-resultados-e-evidências)
-6. [Extra: fila de mensagens mortas (DLQ)](#6-extra-fila-de-mensagens-mortas-dlq)
-7. [Perguntas (responder no README)](#7-perguntas-responder-no-readme)
-8. [Uso de IA](#8-uso-de-ia)
-9. [Referências](#9-referências)
-
----
-
 ## 1. A ideia em 1 minuto
 
 O hospital não chama o emissor de guias diretamente. O **produtor** deixa os pedidos numa **fila**, e os **consumidores** retiram, processam e só então confirmam (apagam) cada mensagem.
