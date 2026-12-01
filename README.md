@@ -21,7 +21,7 @@ Uma fila compatível com o Amazon SQS, um produtor e dois consumidores gerando a
 4. [Como rodar (passo a passo)](#4-como-rodar-passo-a-passo)
 5. [Resultados e evidências](#5-resultados-e-evidências)
 6. [Extra: fila de mensagens mortas (DLQ)](#6-extra-fila-de-mensagens-mortas-dlq)
-7. [Respostas às perguntas](#7-respostas-às-perguntas)
+7. [Perguntas (responder no README)](#7-perguntas-responder-no-readme)
 8. [Uso de IA](#8-uso-de-ia)
 9. [Referências](#9-referências)
 
@@ -46,7 +46,7 @@ As quatro ideias da atividade, e onde cada uma aparece:
 |---|---|
 | A mensagem só sai da fila quando o consumidor confirma | [consumidor.py:56](consumidor.py#L56): o `delete_message` vem **depois** do `processar` |
 | Vários consumidores dividem o trabalho | [Seção 5.4](#54-passo-52-dois-consumidores): 10 guias para cada consumidor |
-| A fila padrão entrega pelo menos uma vez | [Resposta 3](#3-entrega-pelo-menos-uma-vez-e-idempotência) |
+| A fila padrão entrega pelo menos uma vez | [Pergunta 3](#pergunta-3) |
 | Uma falha faz a mensagem voltar depois do visibility timeout | [Seção 5.3](#53-passo-51-um-consumidor): a mensagem inválida volta a cada 15 s |
 
 ---
@@ -246,68 +246,97 @@ O arquivo [dlq/atributos-guias-com-dlq.json](dlq/atributos-guias-com-dlq.json) c
 
 ---
 
-## 7. Respostas às perguntas
+## 7. Perguntas (responder no README)
 
-### 1. Por que só apagar depois de processar?
+### Pergunta 1
 
-Apagar a mensagem é a forma de o consumidor dizer à fila "terminei, pode esquecer essa". Se ele só apaga **depois** de gerar a guia e cai no meio do caminho (erro, processo morto, máquina reiniciando), a mensagem não foi apagada. Depois do visibility timeout ela volta, e alguém tenta de novo. Nenhum pedido se perde.
+> **Por que o consumidor só apaga a mensagem depois de processar? O que aconteceria se apagasse antes?**
 
-Se apagasse **antes**, a mensagem sumiria da fila no momento da leitura. Se o processamento falhasse depois disso, o pedido do hospital se perderia para sempre: a guia nunca seria emitida, e ninguém ficaria sabendo. No meu teste, foi justamente por não apagar antes que a mensagem inválida continuou existindo. O `processar()` lançou erro, então a linha do `delete_message` ([consumidor.py:56](consumidor.py#L56)) nunca rodou.
+Apagar a mensagem é o jeito de o consumidor avisar a fila: **"pronto, terminei"**.
 
-### 2. Como as mensagens se dividiram entre dois consumidores? A ordem foi mantida?
+- **Apagando depois, como fiz:** se der algum problema no meio do caminho (um erro, o programa fechar, o computador desligar), a mensagem **continua na fila**. Depois de 15 segundos ela volta e alguém tenta de novo. **Nenhum pedido se perde.**
+- **Se apagasse antes:** a mensagem sairia da fila assim que fosse lida. Se o processamento desse errado depois disso, o pedido do hospital **sumiria para sempre**, e a guia nunca seria emitida.
 
-Dividiram meio a meio: o consumidor A (PID 21236) gerou as guias ímpares e o B (PID 22988) as pares, 10 para cada um. Nenhuma guia foi gerada duas vezes, porque enquanto um consumidor está com a mensagem, ela fica invisível para o outro.
+**No meu teste:** a mensagem inválida deu erro no `processar()`, então a linha do `delete_message` ([consumidor.py:56](consumidor.py#L56)) nunca rodou. Por isso ela continuou na fila.
 
-A ordem **não** foi mantida como um todo. Dentro de cada terminal as guias aparecem em ordem crescente, mas os dois processos trabalham em paralelo, e não há garantia de que G-R-001 fique pronta antes de G-R-002. A mensagem inválida também ficou pulando de um consumidor para o outro.
+### Pergunta 2
 
-A documentação do SQS diz que as filas padrão (Standard) fazem **"best-effort ordering"**: na maioria das vezes entregam na ordem de envio, mas às vezes podem entregar fora de ordem. Elas também entregam **pelo menos uma vez**. Quem precisa de ordem garantida deve usar uma **fila FIFO**, que preserva a ordem dentro de um mesmo `MessageGroupId` e descarta mensagens duplicadas enviadas dentro de uma janela de 5 minutos. Com um único consumidor as guias saíram em ordem, mas isso foi o comportamento desta execução, não uma garantia.
+> **Com dois consumidores, como as mensagens se dividiram? A ordem foi mantida? O que a documentação do SQS diz sobre ordem nas filas padrão?**
 
-### 3. Entrega "pelo menos uma vez" e idempotência
+**Como se dividiram:** meio a meio, 10 para cada.
 
-A mesma mensagem pode chegar duas vezes, por exemplo:
+| Consumidor A (PID 21236) | Consumidor B (PID 22988) |
+|---|---|
+| Guias ímpares: R-001, R-003, R-005 ... R-019 | Guias pares: R-002, R-004, R-006 ... R-020 |
 
-- o consumidor gera a guia e cai antes de rodar o `delete_message`;
-- o processamento demora mais que o visibility timeout e a mensagem reaparece para outro consumidor;
-- a própria fila padrão entrega uma cópia duplicada.
+Nenhuma guia saiu repetida, porque, enquanto um consumidor está com uma mensagem, o outro não a enxerga.
 
-Por isso o consumidor precisa ser **idempotente**: processar a mesma mensagem duas vezes tem que dar o mesmo resultado que processar uma vez. Não pode existir duas guias para a mesma requisição.
+**A ordem foi mantida?** Não totalmente. Cada consumidor recebeu as suas mensagens em ordem, mas os dois trabalham **ao mesmo tempo**. Por isso não dá para garantir que a guia G-R-001 ficou pronta antes da G-R-002.
 
-Como eu faria:
+**O que diz a documentação do SQS:** a fila padrão **tenta** manter a ordem ("best-effort ordering"), mas **não garante**: às vezes as mensagens chegam fora de ordem. Quando a ordem é obrigatória, o certo é usar uma **fila FIFO** (*First In, First Out*: o primeiro que entra é o primeiro que sai).
 
-1. Usar o `requisicaoId` como **chave de idempotência**. Antes de gerar a guia, verificar se já existe uma guia para aquele `requisicaoId`. Se já existir, só apagar a mensagem e seguir.
-2. Fazer essa verificação de forma **atômica** no banco, com uma restrição `UNIQUE` (ou chave primária) em `requisicaoId` na tabela de guias emitidas. No DynamoDB seria um `PutItem` com `attribute_not_exists`. Assim, se dois consumidores pegarem a mesma mensagem ao mesmo tempo, só um consegue gravar.
-3. Gerar o número da guia a partir do pedido (`G-` + `requisicaoId`, como já faz o código) em vez de um número aleatório. Reprocessar produz a **mesma** guia, e não uma nova.
+### Pergunta 3
 
-### 4. Visibility timeout e DLQ
+> **A fila padrão garante entrega pelo menos uma vez, e a mesma mensagem pode chegar duas vezes. O que isso exige do consumidor? Como vocês o tornariam idempotente?**
 
-Quando um consumidor recebe uma mensagem, ela **não sai** da fila: fica **invisível** para os outros consumidores durante o visibility timeout, que aqui é de 15 s. Se o consumidor apagar a mensagem nesse tempo, acabou. Se não apagar, ela volta a ficar visível e é entregue de novo.
+**O que exige:** o consumidor precisa aguentar receber a **mesma mensagem mais de uma vez** sem causar problema. Um exemplo de como isso acontece: o consumidor gera a guia, mas fecha antes de apagar a mensagem. Ela volta e é processada de novo.
 
-Foi exatamente o que vi com a mensagem inválida. Ela falhou às 15:47:49 e reapareceu às 15:48:04, 15:48:19 e 15:48:34, sempre 15 s depois, com o `ApproximateReceiveCount` indo de 1 a 4. Quando parei o consumidor e consultei a fila, ela aparecia como `ApproximateNumberOfMessagesNotVisible = 1`: estava lá, só escondida esperando o tempo acabar. Com dois consumidores, ela passou de um para o outro.
+**Idempotente** quer dizer que fazer a mesma coisa uma vez ou várias vezes dá o **mesmo resultado**. Aqui, isso significa que o mesmo pedido nunca pode gerar duas guias.
 
-O problema é que essa mensagem **nunca** vai dar certo, então ficaria em loop para sempre, gastando processamento e poluindo os logs (uma "poison message"). A **DLQ (fila de mensagens mortas)** resolve isso: depois de N tentativas (`maxReceiveCount`), a mensagem sai da fila principal e vai para uma fila separada. Lá ela fica guardada para alguém investigar, corrigir e reprocessar se fizer sentido, e dá para criar um alarme quando a DLQ tiver mensagens. No meu extra, com `maxReceiveCount = 3`, a mensagem falhou 3 vezes e foi parar na `guias-dlq` ([seção 6](#6-extra-fila-de-mensagens-mortas-dlq)).
+**Como eu faria:**
 
-Um cuidado: o visibility timeout tem que ser **maior** que o tempo normal de processamento. Se for menor, a mensagem reaparece enquanto ainda está sendo processada e é entregue em dobro, o que leva de volta à pergunta 3.
+1. Usar o `requisicaoId` como a "identidade" de cada pedido.
+2. Guardar num banco de dados as guias já emitidas, com o `requisicaoId` marcado como **único**. Assim o banco não aceita duas guias para o mesmo pedido, mesmo que dois consumidores tentem ao mesmo tempo.
+3. Antes de gerar a guia, verificar se ela já existe. **Se já existir, não gera de novo:** só apaga a mensagem e segue.
 
-### 5. Síncrono x assíncrono no Rota Vital
+**Exemplo:** se a mensagem do pedido R-001 chegar duas vezes, a primeira entrega gera a guia G-R-001. Na segunda, o consumidor vê que a guia já existe e só confirma (apaga a mensagem).
 
-**Síncrono** (o hospital chama o emissor de guia e espera a resposta):
+### Pergunta 4
 
-- **Ganha:** resposta na hora. O hospital já sai sabendo o número da guia ou o erro de validação, e o fluxo é simples de entender e depurar.
-- **Perde:** o hospital fica **acoplado** ao emissor. Se o serviço de guias estiver fora do ar ou lento, o hospital trava ou recebe erro e precisa tentar de novo por conta própria. Um pico de pedidos (várias transferências ao mesmo tempo) pode derrubar o serviço.
+> **Expliquem o visibility timeout com o que viram na mensagem inválida. Para que serve uma DLQ?**
 
-**Assíncrono** (o hospital publica o pedido na fila e segue a vida):
+**Visibility timeout** (tempo de invisibilidade): quando um consumidor pega uma mensagem, ela **não sai da fila**. Ela só fica **escondida** dos outros por um tempo, que aqui é de 15 segundos.
 
-- **Ganha:**
-  - **Desacoplamento:** se o emissor cair, os pedidos ficam guardados na fila e são processados quando ele voltar. Nada se perde.
-  - **Picos absorvidos:** a fila funciona como um amortecedor.
-  - **Escala fácil:** basta subir mais consumidores, como fiz com dois.
-  - **Retentativa automática** pelo visibility timeout, com a DLQ separando os casos problemáticos.
-- **Perde:**
-  - **Sem resposta imediata:** o hospital precisa de outro jeito de saber que a guia ficou pronta (consulta de status, notificação ou um evento "GuiaEmitida").
-  - **Consistência eventual:** por alguns segundos, o pedido existe e a guia ainda não.
-  - **Mais complexidade:** consumidor idempotente, ordem não garantida, monitoramento da fila e da DLQ, e mais uma peça de infraestrutura para manter.
+- Se o consumidor apagar a mensagem nesse tempo, ela sai da fila.
+- Se não apagar, ela **volta a aparecer** e é entregue de novo.
 
-Para o Rota Vital, eu validaria os dados básicos de forma síncrona, para o hospital saber na hora se o pedido está certo, e faria a emissão da guia pela fila. O mais importante ali é **não perder** nenhum pedido de transporte, mesmo que o emissor esteja fora do ar.
+**O que vi na mensagem inválida:** ela falhou e voltou **exatamente a cada 15 segundos**, e a contagem de entregas foi subindo:
+
+| Horário | Entrega número (`ApproximateReceiveCount`) |
+|---|---|
+| 15:47:49 | 1 |
+| 15:48:04 | 2 |
+| 15:48:19 | 3 |
+| 15:48:34 | 4 |
+
+Com dois consumidores, ela passou de um para o outro: quem estivesse pedindo mensagens na hora em que ela voltou ficou com ela.
+
+**Para que serve a DLQ:** a mensagem inválida **nunca** vai dar certo, então ficaria voltando para sempre. A **DLQ** (*Dead Letter Queue*, ou fila de mensagens mortas) é uma fila separada para onde vão as mensagens que já falharam muitas vezes. Ela **tira a mensagem problemática do caminho** e a guarda para alguém analisar depois.
+
+**No meu teste (extra):** configurei a DLQ com limite de 3 tentativas. A mensagem inválida falhou 3 vezes e depois foi movida para a fila `guias-dlq` ([seção 6](#6-extra-fila-de-mensagens-mortas-dlq)).
+
+### Pergunta 5
+
+> **No Rota Vital, qual a diferença entre o hospital chamar a emissão de guia diretamente (síncrono) e passar por uma fila (assíncrono)? O que se ganha e o que se perde?**
+
+**A diferença:**
+
+- **Síncrono (direto):** o hospital pede a guia e **fica esperando** a resposta. É como uma **ligação telefônica**: só funciona se o outro lado atender na hora.
+- **Assíncrono (com fila):** o hospital **deixa o pedido na fila** e continua o trabalho, e a guia é gerada logo depois. É como **deixar um recado**: o recado fica guardado até alguém pegar.
+
+**O que se ganha usando a fila:**
+
+- **Nenhum pedido se perde**, mesmo se o sistema de guias estiver fora do ar: os pedidos esperam na fila.
+- **Aguenta picos:** se chegarem muitos pedidos de uma vez, eles esperam a vez na fila em vez de derrubar o sistema.
+- **Fica fácil crescer:** é só ligar mais consumidores, como fiz com dois.
+- **Tenta de novo sozinha** quando dá erro, e a DLQ separa as mensagens que nunca vão dar certo.
+
+**O que se perde usando a fila:**
+
+- **Não tem resposta na hora:** o hospital precisa de outro jeito de saber que a guia ficou pronta, por exemplo consultando depois ou recebendo um aviso.
+- **Dá mais trabalho:** é preciso cuidar de mensagens repetidas (pergunta 3), da ordem (pergunta 2) e da DLQ (pergunta 4).
+
+**Minha conclusão:** no Rota Vital a fila vale a pena, porque o mais importante é que **nenhum pedido de transporte de paciente se perca**, mesmo se o sistema de guias cair.
 
 ---
 
